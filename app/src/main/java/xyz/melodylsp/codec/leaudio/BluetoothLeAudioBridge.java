@@ -378,6 +378,22 @@ public final class BluetoothLeAudioBridge {
         }
     }
 
+    /**
+     * Same answer as {@link #isLeAudioConnectedNow} from the in-process service only: takes no
+     * lock and never waits for a profile proxy, so it is safe on the stack's handler threads.
+     */
+    public boolean isLeAudioConnectedInProcess(String mac) {
+        Object service = resolveLeAudioService();
+        BluetoothDevice device = resolveDevice(mac);
+        if (service == null || device == null) return false;
+        for (BluetoothDevice member : resolveLeAudioDevices(device)) {
+            if (getProfileConnectionState(service, member) == BluetoothProfile.STATE_CONNECTED) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private synchronized Object acquireProxyBlocking() {
         return acquireProfileProxyBlocking(PROFILE_LE_AUDIO);
     }

@@ -296,11 +296,11 @@ public final class MasterSwitchActivity extends Activity {
         TrustedBroadcasts.send(this, intent);
     }
 
-    private void sendGovernorExperimentalEnabled(boolean enabled) {
+    private void sendExperimentalSwitch(String extra, boolean enabled) {
         Intent intent = new Intent(CodecIpc.ACTION_LHDC_DIAGNOSTIC_LIVE_CONTROL);
         intent.setPackage(CodecIpc.BLUETOOTH_PKG);
         intent.putExtra(CodecIpc.EXTRA_TOKEN, CodecIpc.TOKEN);
-        intent.putExtra(CodecIpc.EXTRA_GOVERNOR_EXPERIMENTAL_ENABLED, enabled);
+        intent.putExtra(extra, enabled);
         TrustedBroadcasts.send(this, intent);
     }
 
@@ -328,6 +328,9 @@ public final class MasterSwitchActivity extends Activity {
                     modulePrefs.getBoolean(KEY_HIDE_LAUNCHER_ICON, false));
             root.put("governorEnabled", modulePrefs.getBoolean(
                     CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED, false));
+            root.put("spatialBitrateEnabled", modulePrefs.getBoolean(
+                    CodecIpc.KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, false));
+            root.put("spatialBitrateSupported", spatialBitrateSupported());
             root.put("verboseLogging", DiagnosticEvents.isVerboseLogging(this));
             root.put("snapshotTakenAt", System.currentTimeMillis());
             root.put("recording", buildRecordingSnapshot());
@@ -345,6 +348,16 @@ public final class MasterSwitchActivity extends Activity {
         } catch (Throwable ignored) {
         }
         return root;
+    }
+
+    /** False only when the Bluetooth process reported that this ROM lacks the spatial-audio hook. */
+    private boolean spatialBitrateSupported() {
+        if (statusProbe == null) return true;
+        JSONObject report = statusProbe.snapshot().get(StatusProbe.SCOPE_BLUETOOTH);
+        if (report == null) {
+            report = statusProbe.confirmedSnapshot().get(StatusProbe.SCOPE_BLUETOOTH);
+        }
+        return !StatusProbe.isHookReportedMissing(report, StatusProbe.KEY_SPATIAL_HOOK);
     }
 
     /** False when LHDC is encoded by the DSP: the 链路 page greys out every governance control. */
@@ -652,11 +665,39 @@ public final class MasterSwitchActivity extends Activity {
                 modulePrefs.edit()
                         .putBoolean(CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED, enabled)
                         .apply();
-                sendGovernorExperimentalEnabled(enabled);
+                sendExperimentalSwitch(
+                        CodecIpc.EXTRA_GOVERNOR_EXPERIMENTAL_ENABLED, enabled);
                 Toast.makeText(MasterSwitchActivity.this,
                         enabled
                                 ? "实验性功能已开启，自动码率保护生效"
                                 : "实验性功能已关闭，码率保护立即解除",
+                        Toast.LENGTH_SHORT).show();
+                pushSnapshotToPage();
+            });
+        }
+
+        @JavascriptInterface
+        public void setSpatialBitrateEnabled(boolean enabled) {
+            runOnUiThread(() -> {
+                boolean supported = spatialBitrateSupported();
+                if (!supported || !governanceAvailable()) {
+                    Toast.makeText(MasterSwitchActivity.this,
+                            supported
+                                    ? "当前 LHDC 由系统硬件 offload 编码，该开关不生效"
+                                    : "当前系统没有对应的蓝牙接口，该开关不生效",
+                            Toast.LENGTH_SHORT).show();
+                    pushSnapshotToPage();
+                    return;
+                }
+                modulePrefs.edit()
+                        .putBoolean(CodecIpc.KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, enabled)
+                        .apply();
+                sendExperimentalSwitch(
+                        CodecIpc.EXTRA_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, enabled);
+                Toast.makeText(MasterSwitchActivity.this,
+                        enabled
+                                ? "已开启，空间音频下 LHDC 自适应不再限制在 256 kbps"
+                                : "已关闭，下次开始播放时恢复系统码率限制",
                         Toast.LENGTH_SHORT).show();
                 pushSnapshotToPage();
             });

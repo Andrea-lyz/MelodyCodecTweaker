@@ -46,6 +46,9 @@ public final class CodecIpc {
     /** Experimental governor switch (default off); mirrored to the bluetooth process. */
     public static final String KEY_GOVERNOR_EXPERIMENTAL_ENABLED =
             "governor_experimental_enabled";
+    /** Experimental: keep LHDC adaptive bitrate while headset spatial audio is on (default off). */
+    public static final String KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED =
+            "spatial_bitrate_experimental_enabled";
 
     public static final String EXTRA_TOKEN = "token";
     public static final String EXTRA_REQUEST_ID = "request_id";
@@ -106,6 +109,9 @@ public final class CodecIpc {
     /** Carried by {@link #ACTION_LHDC_DIAGNOSTIC_LIVE_CONTROL}: experimental governor state. */
     public static final String EXTRA_GOVERNOR_EXPERIMENTAL_ENABLED =
             "governor_experimental_enabled";
+    /** Carried by {@link #ACTION_LHDC_DIAGNOSTIC_LIVE_CONTROL}: spatial-audio bitrate switch. */
+    public static final String EXTRA_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED =
+            "spatial_bitrate_experimental_enabled";
     /** 随机探测标识（{@link #ACTION_STATUS_PROBE} / {@link #ACTION_STATUS_REPORT}）。 */
     public static final String EXTRA_PROBE_ID = "probe_id";
     /** 回复方作用域名：host / bluetooth / wirelesssettings。 */

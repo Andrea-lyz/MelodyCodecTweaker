@@ -41,6 +41,9 @@ public final class StatusProbe {
     public static final String SCOPE_SETTINGS = "settings";
     public static final String MODULE_PKG = "xyz.melodylsp.codec";
 
+    /** 「空间音频不限码率」的蓝牙侧 Hook 是否装上；只驱动该开关置灰，不单独占一行状态。 */
+    public static final String KEY_SPATIAL_HOOK = "hook.spatial";
+
     private static final long REPLY_MIN_INTERVAL_MS = 250L;
 
     private static final String[][] PROBE_TARGETS = {
@@ -66,6 +69,7 @@ public final class StatusProbe {
             {"lhdc.link.choppy", SCOPE_BLUETOOTH},
             {"lhdc.link.queue", SCOPE_BLUETOOTH},
             {"lhdc.link.shadow", SCOPE_BLUETOOTH},
+            {KEY_SPATIAL_HOOK, SCOPE_BLUETOOTH},
             {"scope.wirelesssettings", SCOPE_WIRELESS_SETTINGS},
             {"bridge.le.ws", SCOPE_WIRELESS_SETTINGS},
             {"scope.settings", SCOPE_SETTINGS},
@@ -101,6 +105,7 @@ public final class StatusProbe {
             {"lhdc.governor.choppy_hooks", "lhdc.link.choppy", "*count"},
             {"lhdc.governor.queue_hooks", "lhdc.link.queue", "*count"},
             {"lhdc.link.stage_d", "lhdc.link.shadow", "armed"},
+            {"bt.spatial.hook", KEY_SPATIAL_HOOK, "*count"},
     };
 
     /** 实时表：状态键 → {state, detail}。 */
@@ -189,6 +194,16 @@ public final class StatusProbe {
         } catch (Throwable ignored) {
             // 状态旁路绝不能影响主日志路径。
         }
+    }
+
+    /**
+     * 模块 App 侧：作用域明确报告 Hook 未装上时才返回 true。没有报告、旧版报告或键缺失都视为
+     * 未知并返回 false，不能因为蓝牙进程还没应答就把功能置灰。
+     */
+    public static boolean isHookReportedMissing(JSONObject report, String key) {
+        JSONObject keys = report == null ? null : report.optJSONObject("keys");
+        JSONArray pair = keys == null ? null : keys.optJSONArray(key);
+        return pair != null && "attention".equals(pair.optString(0));
     }
 
     /** 作用域侧：构造报告 JSON（进程 + 框架 + 能力键）。 */
