@@ -45,6 +45,13 @@ public final class StatusProbeTest {
         StatusProbe.observe("lhdc.link.bqr_hooks", "count", 0);
         assertEquals("attention", StatusProbe.liveState("lhdc.link.bqr"));
 
+        StatusProbe.observe("bt.spatial.hook", "count", 1, "deoptimizedCallers", 3);
+        assertEquals("hooked", StatusProbe.liveState(StatusProbe.KEY_SPATIAL_HOOK));
+        StatusProbe.observe("bt.spatial.hook", "count", 0, "reason", "NoSuchMethodException");
+        assertEquals("attention", StatusProbe.liveState(StatusProbe.KEY_SPATIAL_HOOK));
+        assertEquals(StatusProbe.SCOPE_BLUETOOTH,
+                StatusProbe.scopeForKey(StatusProbe.KEY_SPATIAL_HOOK));
+
         StatusProbe.observe("lhdc.memory_patch.fast_switch",
                 "status", "not_required", "detail", "native_equality_dispatch_17");
         assertEquals("native", StatusProbe.liveState("native.patch.fast_switch"));

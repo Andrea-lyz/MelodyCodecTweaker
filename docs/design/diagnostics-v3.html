@@ -692,6 +692,21 @@
     </div>
   </section>
 
+  <!-- ═══════════════ 头部跟踪下的 LHDC 自适应码率（实验性） ═══════════════ -->
+  <section class="card" id="spatial-bitrate-card">
+    <div class="switch-row">
+      <div class="label">
+        <strong>头部跟踪智能码率（实验性）</strong>
+        <p>耳机开启头部跟踪时，系统会把 LHDC「自适应」锁在约 256 kbps。开启后按内容自动切换：普通音乐解除限制，全景声等空间音频内容保持系统设置，让声音紧跟转头。默认关闭。</p>
+        <p id="spatial-bitrate-hint">解除限制后，码率会逐步升高，通常需要 1～3 分钟，有时更久。</p>
+      </div>
+      <label class="switch">
+        <input type="checkbox" data-spatial-bitrate-enabled>
+        <span></span>
+      </label>
+    </div>
+  </section>
+
   <!-- ═══════════════ BQR 实时环境（新增） ═══════════════ -->
   <section class="card" id="bqr">
     <div class="section-head">
@@ -1864,7 +1879,7 @@
   }
 
   /* ── v3-36: 硬件 offload 路径下治理不可用，链路页整块置灰 ── */
-  function renderGovernance(governance) {
+  function renderGovernance(governance, spatialSupported) {
     const info = governance || {};
     const offload = !!info.known && !!info.offloadPath;
     const notice = byId('governance-notice');
@@ -1884,6 +1899,24 @@
       if (track) track.classList.toggle('is-disabled', offload);
       if (offload) governorSwitch.checked = false;
     }
+    const spatialCard = byId('spatial-bitrate-card');
+    const spatialHint = byId('spatial-bitrate-hint');
+    const spatialSwitch = document.querySelector('input[data-spatial-bitrate-enabled]');
+    const spatialOff = offload || !spatialSupported;
+    if (spatialCard) spatialCard.classList.toggle('is-disabled', spatialOff);
+    if (spatialHint) {
+      spatialHint.textContent = !spatialSupported
+        ? '当前系统没有对应的蓝牙接口，该开关在本机不生效。'
+        : offload
+        ? '当前 LHDC 走硬件 offload，该开关在本机不生效。'
+        : '解除限制后，码率会逐步升高，通常需要 1～3 分钟，有时更久。';
+    }
+    if (spatialSwitch) {
+      spatialSwitch.disabled = spatialOff;
+      const track = spatialSwitch.closest('.switch');
+      if (track) track.classList.toggle('is-disabled', spatialOff);
+      if (spatialOff) spatialSwitch.checked = false;
+    }
   }
 
   function applySnapshot(s) {
@@ -1897,9 +1930,11 @@
     enabledSwitch.checked = !!s.enabled;
     hideSwitch.checked = !!s.hideLauncherIcon;
     governorSwitch.checked = !!s.governorEnabled;
+    const spatialSwitch = document.querySelector('input[data-spatial-bitrate-enabled]');
+    if (spatialSwitch) spatialSwitch.checked = !!s.spatialBitrateEnabled;
     const verboseSwitch = document.querySelector('input[data-verbose-logging]');
     if (verboseSwitch) verboseSwitch.checked = !!s.verboseLogging;
-    renderGovernance(s.governance);
+    renderGovernance(s.governance, s.spatialBitrateSupported !== false);
     liveTakenAt = number(s.live && s.live.takenAt, 0);
     renderRecording(s);
     renderBqr(s.bqr);
@@ -1945,6 +1980,9 @@
   });
   document.querySelector('input[data-governor-enabled]').addEventListener('change', event => {
     if (bridge && bridge.setGovernorEnabled) bridge.setGovernorEnabled(!!event.target.checked);
+  });
+  document.querySelector('input[data-spatial-bitrate-enabled]').addEventListener('change', event => {
+    if (bridge && bridge.setSpatialBitrateEnabled) bridge.setSpatialBitrateEnabled(!!event.target.checked);
   });
   document.querySelector('input[data-verbose-logging]').addEventListener('change', event => {
     if (bridge && bridge.setVerboseLogging) bridge.setVerboseLogging(!!event.target.checked);

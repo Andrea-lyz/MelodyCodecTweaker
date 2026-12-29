@@ -119,7 +119,7 @@ public final class SystemHookInstaller {
     private Boolean cachedA2dpPlaying;
     private boolean playingQueryFailureLogged;
     private CodecBroadcastBridge codecBroadcastBridge;
-    private BluetoothLeAudioBridge leAudioBridge;
+    private volatile BluetoothLeAudioBridge leAudioBridge;
     private volatile GameLeaController gameLeaController;
     private final AtomicBoolean gameLatencyHookScheduled = new AtomicBoolean();
     private final GameLatencyHookState gameLatencyHookState = new GameLatencyHookState();
@@ -152,6 +152,7 @@ public final class SystemHookInstaller {
     private int smartAudioQueueSampleFailures;
     private final LhdcLinkHealthController linkHealthController;
     private volatile boolean governorExperimentalEnabled;
+    private final SpatialAudioBitrateHook spatialAudioBitrateHook;
     private String lastEncoderDiagnosticState;
     private volatile String activeLhdcMac;
     private String lastBqrDiagnosticState;
@@ -178,6 +179,11 @@ public final class SystemHookInstaller {
         this.module = module;
         this.classLoader = classLoader;
         this.sourceDir = sourceDir;
+        this.spatialAudioBitrateHook = new SpatialAudioBitrateHook(module, classLoader, mac -> {
+            // Until the bridge exists LE Audio is unknown, so leave the vendor flag alone.
+            BluetoothLeAudioBridge bridge = leAudioBridge;
+            return bridge == null || bridge.isLeAudioConnectedInProcess(mac);
+        });
         this.linkHealthController = new LhdcLinkHealthController(
                 new LhdcLinkHealthController.Listener() {
                     @Override
@@ -305,6 +311,7 @@ public final class SystemHookInstaller {
                 "cooldownMs", LhdcLinkHealthController.SHADOW_CANDIDATE_COOLDOWN_MS,
                 "rateMutation", false);
         hookApplicationOnCreate();
+        spatialAudioBitrateHook.install();
         hookBluetoothQualityReports();
         Class<?> a2dpCls = resolveA2dpServiceClass();
         if (a2dpCls == null) {
@@ -427,7 +434,8 @@ public final class SystemHookInstaller {
                     NativeLhdcMemoryPatch.installGovernor();
                     // Experimental governor switch: mirror the module preference so the
                     // runtime flag matches the UI (default OFF in production builds).
-                    boolean governorEnabled = readGovernorExperimentalEnabled(appContext);
+                    boolean governorEnabled = readExperimentalSwitch(
+                            appContext, CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED);
                     governorExperimentalEnabled = governorEnabled;
                     NativeLhdcMemoryPatch.setGovernorExperimentalEnabled(governorEnabled);
                     linkHealthController.setGovernorEnabled(
@@ -437,6 +445,9 @@ public final class SystemHookInstaller {
                     MLog.setDiagnosticContext(appContext, "bluetooth");
                     MLog.event("scope.system.context.ready");
                     ensureLeAudioBridge(appContext);
+                    spatialAudioBitrateHook.setEnabled(appContext, readExperimentalSwitch(
+                            appContext, CodecIpc.KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED),
+                            "startup");
                     scheduleGameLatencyHooks();
                     ensureCodecBroadcastBridge(appContext, bridgeService);
                     scheduleNativeLhdcMemoryPatch("application.onCreate");
@@ -484,6 +495,13 @@ public final class SystemHookInstaller {
                         sendLhdcDiagnosticLivePayload(lastLhdcDiagnosticLivePayload);
                     }
                 }
+                if (intent.hasExtra(CodecIpc.EXTRA_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED)) {
+                    boolean spatialEnabled = intent.getBooleanExtra(
+                            CodecIpc.EXTRA_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, false);
+                    persistExperimentalSwitch(appContext,
+                            CodecIpc.KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, spatialEnabled);
+                    spatialAudioBitrateHook.setEnabled(appContext, spatialEnabled, "user");
+                }
                 if (intent.hasExtra(CodecIpc.EXTRA_GOVERNOR_EXPERIMENTAL_ENABLED)) {
                     boolean govEnabled = intent.getBooleanExtra(
                             CodecIpc.EXTRA_GOVERNOR_EXPERIMENTAL_ENABLED, false);
@@ -495,7 +513,8 @@ public final class SystemHookInstaller {
                                 "detail", LhdcOffloadPath.describe());
                         return;
                     }
-                    persistGovernorExperimentalEnabled(appContext, govEnabled);
+                    persistExperimentalSwitch(appContext,
+                            CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED, govEnabled);
                     governorExperimentalEnabled = govEnabled;
                     NativeLhdcMemoryPatch.setGovernorExperimentalEnabled(govEnabled);
                     linkHealthController.setGovernorEnabled(
@@ -527,30 +546,31 @@ public final class SystemHookInstaller {
      */
     private static final String GOVERNOR_LOCAL_PREFS = "melody_codec_governor";
 
-    private boolean readGovernorExperimentalEnabled(Context context) {
+    private boolean readExperimentalSwitch(Context context, String key) {
         SharedPreferences local = context.getSharedPreferences(
                 GOVERNOR_LOCAL_PREFS, Context.MODE_PRIVATE);
-        if (local.contains(CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED)) {
-            return local.getBoolean(CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED, false);
+        if (local.contains(key)) {
+            return local.getBoolean(key, false);
         }
         // First boot since install: fall back to the module process pipe (may be offline).
         try {
             return module.getRemotePreferences(CodecIpc.PREFS_MODULE)
-                    .getBoolean(CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED, false);
+                    .getBoolean(key, false);
         } catch (Throwable t) {
-            MLog.w("governor experimental prefs unavailable; default off", t);
+            MLog.w("experimental prefs unavailable; default off: " + key, t);
             return false;
         }
     }
 
-    private static void persistGovernorExperimentalEnabled(Context context, boolean enabled) {
+    private static void persistExperimentalSwitch(
+            Context context, String key, boolean enabled) {
         try {
             context.getSharedPreferences(GOVERNOR_LOCAL_PREFS, Context.MODE_PRIVATE)
                     .edit()
-                    .putBoolean(CodecIpc.KEY_GOVERNOR_EXPERIMENTAL_ENABLED, enabled)
+                    .putBoolean(key, enabled)
                     .apply();
         } catch (Throwable t) {
-            MLog.w("governor experimental prefs persist failed", t);
+            MLog.w("experimental prefs persist failed: " + key, t);
         }
     }
 

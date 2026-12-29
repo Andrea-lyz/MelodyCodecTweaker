@@ -334,7 +334,9 @@ public final class MLog {
         // diag.log.verbose marks where the verbose stream starts/stops; lhdc.link.queue_flush is
         // an audible ~225 ms gap and the key stutter evidence. Some ColorOS builds drop module
         // logcat, so both always reach the LSPosed log (each is rare on a healthy link).
+        // bt.spatial.* only fires when headset spatial audio or its bitrate switch changes.
         if (verbose
+                || (name != null && name.startsWith("bt.spatial."))
                 || "diag.log.verbose".equals(name)
                 || "lhdc.link.queue_flush".equals(name)) {
             return SINK_ALL;
