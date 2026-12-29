@@ -696,7 +696,7 @@ public final class MasterSwitchActivity extends Activity {
                         CodecIpc.EXTRA_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, enabled);
                 Toast.makeText(MasterSwitchActivity.this,
                         enabled
-                                ? "已开启，空间音频下 LHDC 自适应不再限制在 256 kbps"
+                                ? "已开启，将按播放内容自动切换 LHDC 自适应码率限制"
                                 : "已关闭，下次开始播放时恢复系统码率限制",
                         Toast.LENGTH_SHORT).show();
                 pushSnapshotToPage();

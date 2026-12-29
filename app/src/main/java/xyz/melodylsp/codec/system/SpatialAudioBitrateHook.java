@@ -1,5 +1,6 @@
 package xyz.melodylsp.codec.system;
 
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -15,19 +16,21 @@ import xyz.melodylsp.codec.util.LhdcOffloadPath;
 import xyz.melodylsp.codec.util.MLog;
 
 /**
- * Experimental: keeps LHDC V5 adaptive bitrate usable while the headset's spatial audio is on.
+ * Experimental: keeps LHDC V5 adaptive bitrate usable while the headset's head tracking is on.
  *
- * <p>ColorOS forwards the spatial-audio flag to the native stack through
+ * <p>ColorOS forwards its head-tracking setting to the native stack through
  * {@code HidHostNativeInterface.setSpatialAudioMode}. With the flag set, the A2DP encoder code
  * caps the adaptive bitrate at index 3 (256 kbps) and leaves OPlus's own rate control for the
  * library's slower one. Reporting the flag as off at this boundary restores both, without
  * touching native code. Head tracking itself runs over HID reports and is not switched here.</p>
  *
- * <p>Trade-off: the stack also relays the flag to the headset as its audio mode. Without it the
- * headset leaves its short low-latency buffer (about 50 ms) for a normal one (350-600 ms), which
- * is what lets the bitrate rise, but sound then follows head movement later.</p>
+ * <p>The stack also relays the flag to the headset, which then shortens its buffer: Enco X3
+ * firmware 143 targets 18 packets (90 ms) instead of 128 (640 ms at 192 kHz). The long buffer is
+ * what lets the bitrate rise, but it would delay how sound follows the head. That only matters for
+ * content the phone itself renders with head tracking, so the flag is hidden for everything else
+ * and passed through while {@link SpatialContentMonitor} sees such content.</p>
  *
- * <p>The flag is passed through unchanged when the switch is off, when LE Audio is connected (its
+ * <p>The flag is also passed through when the switch is off, when LE Audio is connected (its
  * group state machine reads the same flag), and when LHDC is encoded by the DSP.</p>
  */
 final class SpatialAudioBitrateHook {
@@ -51,6 +54,8 @@ final class SpatialAudioBitrateHook {
     private final ClassLoader classLoader;
     private final LeAudioProbe leAudioProbe;
     private final State state = new State();
+    private final SpatialContentMonitor contentMonitor =
+            new SpatialContentMonitor(this::onSpatialContentChanged);
     private volatile Method nativeSetter;
     private volatile Object nativeInterface;
     /** The stack's own HID thread; re-applies must not race the vendor's calls. */
@@ -84,7 +89,8 @@ final class SpatialAudioBitrateHook {
                         "device", State.redactedKey(address),
                         "requested", requested,
                         "forwarded", forwarded,
-                        "switch", state.isEnabled());
+                        "switch", state.isEnabled(),
+                        "spatialContent", state.isSpatialContent());
                 if (forwarded == requested) return chain.proceed();
                 args[1] = forwarded;
                 return chain.proceed(args);
@@ -100,11 +106,28 @@ final class SpatialAudioBitrateHook {
         }
     }
 
-    /** Applies the switch to a headset that already has spatial audio on, without a reconnect. */
-    void setEnabled(boolean enabled, String reason) {
-        if (!state.setEnabled(enabled)) return;
+    /**
+     * Applies the switch to a headset that already has head tracking on, without a reconnect.
+     * Main thread only.
+     */
+    void setEnabled(Context context, boolean enabled, String reason) {
+        if (enabled == state.isEnabled()) return;
+        if (enabled) {
+            // First, so that content already playing decides what the re-apply below forwards.
+            contentMonitor.start(context);
+        } else {
+            contentMonitor.stop();
+            state.setSpatialContent(false);
+        }
+        state.setEnabled(enabled);
         MLog.event("bt.spatial.switch", "enabled", enabled, "reason", reason);
         reapply();
+    }
+
+    private void onSpatialContentChanged(boolean playing) {
+        if (!state.setSpatialContent(playing)) return;
+        MLog.event("bt.spatial.content", "playing", playing);
+        if (state.isEnabled()) reapply();
     }
 
     private void reapply() {
@@ -175,9 +198,21 @@ final class SpatialAudioBitrateHook {
     static final class State {
         private final Map<String, byte[]> spatialOn = new LinkedHashMap<>();
         private boolean enabled;
+        private boolean spatialContent;
 
         synchronized boolean isEnabled() {
             return enabled;
+        }
+
+        synchronized boolean isSpatialContent() {
+            return spatialContent;
+        }
+
+        /** Returns true when the value actually changed. */
+        synchronized boolean setSpatialContent(boolean value) {
+            if (spatialContent == value) return false;
+            spatialContent = value;
+            return true;
         }
 
         /** Returns true when the switch actually changed. */
@@ -197,7 +232,7 @@ final class SpatialAudioBitrateHook {
                     spatialOn.remove(key);
                 }
             }
-            return requested && !(enabled && canHide);
+            return requested && !(enabled && canHide && !spatialContent);
         }
 
         synchronized boolean isSpatialRequested(byte[] address) {

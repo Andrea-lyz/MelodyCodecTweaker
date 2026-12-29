@@ -38,6 +38,18 @@ public final class SpatialAudioBitrateHookTest {
     }
 
     @Test
+    public void spatialContentKeepsTheVendorFlagWhileItPlays() {
+        SpatialAudioBitrateHook.State state = new SpatialAudioBitrateHook.State();
+        state.setEnabled(true);
+        assertTrue(state.setSpatialContent(true));
+        assertFalse(state.setSpatialContent(true));
+        assertTrue(state.onRequest(HEADSET, true, true));
+        assertFalse(state.onRequest(HEADSET, false, true));
+        assertTrue(state.setSpatialContent(false));
+        assertFalse(state.onRequest(HEADSET, true, true));
+    }
+
+    @Test
     public void hiddenRequestIsRememberedSoSwitchingOffCanRestoreIt() {
         SpatialAudioBitrateHook.State state = new SpatialAudioBitrateHook.State();
         state.setEnabled(true);

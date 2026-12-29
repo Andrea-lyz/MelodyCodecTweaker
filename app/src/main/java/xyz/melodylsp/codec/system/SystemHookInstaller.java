@@ -445,8 +445,9 @@ public final class SystemHookInstaller {
                     MLog.setDiagnosticContext(appContext, "bluetooth");
                     MLog.event("scope.system.context.ready");
                     ensureLeAudioBridge(appContext);
-                    spatialAudioBitrateHook.setEnabled(readExperimentalSwitch(appContext,
-                            CodecIpc.KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED), "startup");
+                    spatialAudioBitrateHook.setEnabled(appContext, readExperimentalSwitch(
+                            appContext, CodecIpc.KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED),
+                            "startup");
                     scheduleGameLatencyHooks();
                     ensureCodecBroadcastBridge(appContext, bridgeService);
                     scheduleNativeLhdcMemoryPatch("application.onCreate");
@@ -499,7 +500,7 @@ public final class SystemHookInstaller {
                             CodecIpc.EXTRA_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, false);
                     persistExperimentalSwitch(appContext,
                             CodecIpc.KEY_SPATIAL_BITRATE_EXPERIMENTAL_ENABLED, spatialEnabled);
-                    spatialAudioBitrateHook.setEnabled(spatialEnabled, "user");
+                    spatialAudioBitrateHook.setEnabled(appContext, spatialEnabled, "user");
                 }
                 if (intent.hasExtra(CodecIpc.EXTRA_GOVERNOR_EXPERIMENTAL_ENABLED)) {
                     boolean govEnabled = intent.getBooleanExtra(
