@@ -18,6 +18,12 @@
 
 The module primarily targets `com.oplus.melody` on ColorOS / OPlus devices, working alongside the `com.android.bluetooth` and `com.oplus.wirelesssettings` scopes for more stable state reading and writing.
 
+## 2.5.9 Update Highlights
+
+- Adds a smart bitrate switch for head tracking on the diagnostics page (experimental, off by default). While the headset's head tracking is on, the system locks LHDC V5 adaptive mode to about 256 kbps. With the switch on, ordinary music and video get normal adaptive behaviour, while content the phone renders as spatial audio, such as Atmos, keeps the system settings; switching is automatic.
+- On PJZ110 / ColorOS 17 + Enco X3, stereo rose from about 256 kbps to about 620 kbps on average, and Atmos stayed at 256 kbps. Climbing usually takes 1-3 minutes after the cap is lifted.
+- See the [complete bilingual 2.5.9 release notes](docs/releases/2.5.9.md).
+
 ## 2.5.8 Update Highlights
 
 - The bitrate congestion governor now acts directly on TX queue overflow (a ~225 ms audible gap): two overflows within 30 s step down one rung, and periods with an overflow no longer count as recovery evidence. Under airtime contention, audible gaps in a 3 min device run fell from 46 to 14.
