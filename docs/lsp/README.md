@@ -18,6 +18,15 @@
 - 在官方耳机主面板和 OneSpace 快捷面板中使用同一套控制。
 - 出现问题时可一键生成反馈包，方便适配不同机型和系统版本。
 
+## 2.5.9 更新 / Updates
+
+- 诊断页新增「头部跟踪智能码率」开关（实验性，默认关闭）：耳机开启头部跟踪时，系统会把 LHDC V5 自适应锁在约 256 kbps。开启后，普通音乐和视频恢复正常自适应，手机正在渲染的全景声等空间音频内容保持系统设置，自动切换。
+- Adds a smart bitrate switch for head tracking (experimental, off by default). While head tracking is on, the system locks LHDC V5 adaptive mode to about 256 kbps; with the switch on, ordinary music and video get normal adaptive behaviour, and content rendered as spatial audio keeps the system settings.
+- 实机（PJZ110 / ColorOS 17 + Enco X3）立体声由约 256 kbps 升到平均约 620 kbps，通常需要 1～3 分钟升到位；其他机型和耳机尚未实机验证。
+- On PJZ110 / ColorOS 17 + Enco X3, stereo rose from about 256 kbps to about 620 kbps on average, usually within 1-3 minutes; other phones and headsets have not been device-tested.
+
+[完整中英文说明 / Full bilingual release notes](https://github.com/Andrea-lyz/MelodyCodecTweaker/blob/main/docs/releases/2.5.9.md)
+
 ## 2.5.8 更新 / Updates
 
 - 码率拥堵治理器改为以发送队列溢出（约 225 ms 断音）为直接依据：30 秒内 2 次溢出就降一档，出现过溢出的时段不再算作恢复证据。实机在空口争用下 3 分钟断音由 46 次降到 14 次。
